@@ -1,0 +1,8 @@
+{
+  "name": "Maktab — HRIS & Akademik Pondok Pesantren",
+  "description": "Sistem HRIS, absensi santri, penggajian pengajar terintegrasi, dan pelaporan perkembangan pembelajaran santri berkala untuk pondok pesantren.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

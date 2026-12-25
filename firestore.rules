@@ -1,0 +1,828 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default deny all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Global Helper Primitives
+    // =========================================================================
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isSuperAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email == 'muhamadaliidris97@gmail.com';
+    }
+
+    function isMuassis() {
+      return isSuperAdmin() || (
+        isSignedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'muassis'
+      );
+    }
+
+    function isAdmin() {
+      return isMuassis() || (
+        isSignedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'admin'
+      );
+    }
+
+    function isBendahara() {
+      return isMuassis() || (
+        isSignedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'bendahara'
+      );
+    }
+
+    function isAuthorizedStaff() {
+      return isSuperAdmin() || (
+        isSignedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function staffCanAccessJenjang(targetJenjang) {
+      return isAdmin() || (
+        isSignedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+        (
+          get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.jenjangAkses == 'Semua' ||
+          get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.jenjangAkses == targetJenjang
+        )
+      );
+    }
+
+    function isWaliKelasOf(targetJenjang, targetKelas) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+        'kelasWali' in get(/databases/$(database)/documents/admins/$(request.auth.uid)).data &&
+        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.kelasWali is list &&
+        (
+          targetKelas in get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.kelasWali ||
+          (targetJenjang + ' - ' + targetKelas) in get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.kelasWali
+        );
+    }
+
+    function canVerifyLaporan(targetJenjang, targetKelas) {
+      return isAdmin() || isWaliKelasOf(targetJenjang, targetKelas);
+    }
+
+    function isReportUnlocked(data) {
+      return !('isLocked' in data) || data.isLocked == false;
+    }
+
+    function isListedStaff() {
+      return isSuperAdmin() || (
+        isSignedIn() && (
+          existing().createdBy == request.auth.uid ||
+          request.auth.token.email in existing().sharedWithEmails
+        )
+      );
+    }
+
+    function isValidSharedEmails(listVal) {
+      return listVal is list &&
+        listVal.size() >= 1 &&
+        listVal.size() <= 25 &&
+        listVal[0] is string &&
+        listVal[0].size() >= 5 &&
+        listVal[0].size() <= 150;
+    }
+
+    function isValidDateStr(d) {
+      return d is string && d.size() == 10 && d.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidMonthStr(m) {
+      return m is string && m.size() == 7 && m.matches('^\\d{4}-\\d{2}$');
+    }
+
+    function isValidScore(val) {
+      return (val is int || val is float) && val >= 0 && val <= 100;
+    }
+
+    function isValidJuz(val) {
+      return (val is int || val is float) && val >= 0 && val <= 30;
+    }
+
+    function isNonNegativeAmount(val) {
+      return (val is int || val is float) && val >= 0 && val <= 1000000000;
+    }
+
+    function isValidAspekTambahan(arr) {
+      return arr is list &&
+        arr.size() <= 8 &&
+        (
+          arr.size() == 0 ||
+          (
+            arr[0] is map &&
+            arr[0].keys().hasAll(['nama', 'nilai']) &&
+            arr[0].keys().hasOnly(['nama', 'nilai']) &&
+            arr[0].nama is string &&
+            arr[0].nama.size() >= 1 &&
+            arr[0].nama.size() <= 80 &&
+            isValidScore(arr[0].nilai)
+          )
+        );
+    }
+
+    function isValidDirosahAkses(arr) {
+      return arr is list &&
+        arr.size() <= 20 &&
+        (
+          arr.size() == 0 ||
+          (
+            arr[0] is string &&
+            arr[0].size() >= 1 &&
+            arr[0].size() <= 120
+          )
+        );
+    }
+
+    function isValidKelasWali(arr) {
+      return arr is list &&
+        arr.size() <= 10 &&
+        (
+          arr.size() == 0 ||
+          (
+            arr[0] is string &&
+            arr[0].size() >= 1 &&
+            arr[0].size() <= 80
+          )
+        );
+    }
+
+    function isValidAssetUrl(url, maxLen) {
+      return url is string &&
+        url.size() <= maxLen &&
+        (
+          url == '' ||
+          url.matches('^data:image/(png|jpeg|jpg|webp|svg\\+xml);base64,[a-zA-Z0-9+/=]+$') ||
+          url.matches('^https://.+$')
+        );
+    }
+
+    function isValidBobotKategori(m) {
+      return m is map &&
+        m.keys().hasAll(['harian', 'pts', 'pas']) &&
+        m.keys().hasOnly(['harian', 'pts', 'pas', 'praktikHafalan']) &&
+        isValidScore(m.harian) &&
+        isValidScore(m.pts) &&
+        isValidScore(m.pas) &&
+        (!('praktikHafalan' in m) || isValidScore(m.praktikHafalan));
+    }
+
+    function isValidNilaiKategori(m) {
+      return m is map &&
+        m.keys().hasOnly(['harian', 'pts', 'pas', 'praktikHafalan']) &&
+        (!('harian' in m) || isValidScore(m.harian)) &&
+        (!('pts' in m) || isValidScore(m.pts)) &&
+        (!('pas' in m) || isValidScore(m.pas)) &&
+        (!('praktikHafalan' in m) || isValidScore(m.praktikHafalan));
+    }
+
+    // =========================================================================
+    // Entity Validation Blueprints
+    // =========================================================================
+    function isValidStaffAdmin(data) {
+      return data.keys().hasAll(['uid', 'username', 'email', 'displayName', 'role', 'jenjangAkses', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'username', 'email', 'displayName', 'role', 'jenjangAkses', 'dirosahAkses', 'pengajarId', 'kelasWali', 'createdBy', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.username is string && data.username.size() >= 3 && data.username.size() <= 50 && data.username.matches('^[a-z0-9._\\-]+$') &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 150 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.role in ['muassis', 'admin', 'akademik', 'bendahara'] &&
+        data.jenjangAkses in ['Semua', 'TPQ', 'Madin', 'Sekolah'] &&
+        (!('dirosahAkses' in data) || isValidDirosahAkses(data.dirosahAkses)) &&
+        (!('pengajarId' in data) || data.pengajarId == '' || isValidId(data.pengajarId)) &&
+        (!('kelasWali' in data) || isValidKelasWali(data.kelasWali)) &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSantri(data) {
+      return data.keys().hasAll([
+          'nis', 'namaLengkap', 'jenisKelamin', 'jenjang', 'kelasMarhalah', 'asrama',
+          'namaWali', 'kontakWali', 'status', 'targetHafalanJuz',
+          'capaianHafalanJuz', 'sharedWithEmails', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'nis', 'namaLengkap', 'jenisKelamin', 'jenjang', 'kelasMarhalah', 'asrama',
+          'namaWali', 'kontakWali', 'status', 'daftarMerah', 'alasanDikeluarkan',
+          'tanggalDikeluarkan', 'targetHafalanJuz', 'capaianHafalanJuz',
+          'sharedWithEmails', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.nis is string && data.nis.size() >= 2 && data.nis.size() <= 32 && data.nis.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.namaLengkap is string && data.namaLengkap.size() >= 2 && data.namaLengkap.size() <= 120 &&
+        data.jenisKelamin in ['Putra', 'Putri'] &&
+        data.jenjang in ['TPQ', 'Madin', 'Sekolah'] &&
+        data.kelasMarhalah is string && data.kelasMarhalah.size() >= 1 && data.kelasMarhalah.size() <= 60 &&
+        data.asrama is string && data.asrama.size() >= 1 && data.asrama.size() <= 60 &&
+        data.namaWali is string && data.namaWali.size() >= 2 && data.namaWali.size() <= 120 &&
+        data.kontakWali is string && data.kontakWali.size() >= 6 && data.kontakWali.size() <= 30 &&
+        data.status in ['Menetap', 'Kalong', 'Alumni', 'Dikeluarkan', 'Aktif', 'Izin Pulang'] &&
+        (!('daftarMerah' in data) || data.daftarMerah is bool) &&
+        (!('alasanDikeluarkan' in data) || (data.alasanDikeluarkan is string && data.alasanDikeluarkan.size() <= 300)) &&
+        (!('tanggalDikeluarkan' in data) || data.tanggalDikeluarkan == '' || isValidDateStr(data.tanggalDikeluarkan)) &&
+        isValidJuz(data.targetHafalanJuz) &&
+        isValidJuz(data.capaianHafalanJuz) &&
+        isValidSharedEmails(data.sharedWithEmails) &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDirektoriPengajar(data) {
+      return data.keys().hasAll([
+          'nip', 'nama', 'jenjang', 'jabatan', 'bidangAjar',
+          'status', 'sharedWithEmails', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'nip', 'nama', 'jenjang', 'jabatan', 'bidangAjar',
+          'status', 'sharedWithEmails', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.nip is string && data.nip.size() >= 2 && data.nip.size() <= 32 && data.nip.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.nama is string && data.nama.size() >= 2 && data.nama.size() <= 120 &&
+        data.jenjang in ['Semua', 'TPQ', 'Madin', 'Sekolah'] &&
+        data.jabatan is string && data.jabatan.size() >= 2 && data.jabatan.size() <= 80 &&
+        data.bidangAjar is string && data.bidangAjar.size() >= 2 && data.bidangAjar.size() <= 80 &&
+        data.status in ['Aktif', 'Cuti'] &&
+        isValidSharedEmails(data.sharedWithEmails) &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPengajar(data) {
+      return data.keys().hasAll([
+          'nip', 'nama', 'jenjang', 'jabatan', 'bidangAjar', 'gajiPokok', 'tunjanganTetap',
+          'honorPerSesi', 'status', 'sharedWithEmails', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'nip', 'nama', 'jenjang', 'jabatan', 'bidangAjar', 'gajiPokok', 'tunjanganTetap',
+          'honorPerSesi', 'status', 'sharedWithEmails', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.nip is string && data.nip.size() >= 2 && data.nip.size() <= 32 && data.nip.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.nama is string && data.nama.size() >= 2 && data.nama.size() <= 120 &&
+        data.jenjang in ['Semua', 'TPQ', 'Madin', 'Sekolah'] &&
+        data.jabatan is string && data.jabatan.size() >= 2 && data.jabatan.size() <= 80 &&
+        data.bidangAjar is string && data.bidangAjar.size() >= 2 && data.bidangAjar.size() <= 80 &&
+        isNonNegativeAmount(data.gajiPokok) &&
+        isNonNegativeAmount(data.tunjanganTetap) &&
+        isNonNegativeAmount(data.honorPerSesi) &&
+        data.status in ['Aktif', 'Cuti'] &&
+        isValidSharedEmails(data.sharedWithEmails) &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAbsensiSantri(data) {
+      return data.keys().hasAll([
+          'santriId', 'santriNama', 'jenjang', 'kelasMarhalah', 'tanggal', 'sesi',
+          'status', 'catatan', 'sharedWithEmails', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'santriId', 'santriNama', 'jenjang', 'kelasMarhalah', 'tanggal', 'sesi',
+          'status', 'catatan', 'sharedWithEmails', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.santriId) &&
+        data.santriNama is string && data.santriNama.size() >= 2 && data.santriNama.size() <= 120 &&
+        data.jenjang in ['TPQ', 'Madin', 'Sekolah'] &&
+        data.kelasMarhalah is string && data.kelasMarhalah.size() >= 1 && data.kelasMarhalah.size() <= 60 &&
+        isValidDateStr(data.tanggal) &&
+        data.sesi in ['Harian', 'Subuh', 'Diniyah', 'Tahfidz'] &&
+        data.status in ['Hadir', 'Sakit', 'Izin', 'Alfa'] &&
+        data.catatan is string && data.catatan.size() <= 200 &&
+        isValidSharedEmails(data.sharedWithEmails) &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLaporanAkademik(data) {
+      return data.keys().hasAll([
+          'santriId', 'santriNama', 'jenjang', 'kelasMarhalah', 'pengajarId', 'pengajarNama',
+          'periode', 'jenisPeriode', 'tanggalInput', 'hafalanSuratTerakhir',
+          'capaianJuz', 'nilaiTahfidz', 'kitabMateri', 'nilaiDiniyah',
+          'nilaiAkhlak', 'aspekTambahan', 'predikat', 'catatanPerkembangan',
+          'sharedWithEmails', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'santriId', 'santriNama', 'jenjang', 'kelasMarhalah', 'pengajarId', 'pengajarNama',
+          'periode', 'jenisPeriode', 'tanggalInput', 'hafalanSuratTerakhir',
+          'capaianJuz', 'nilaiTahfidz', 'kitabMateri', 'nilaiDiniyah',
+          'nilaiAkhlak', 'aspekTambahan', 'nilaiSyafaat', 'predikat', 'catatanPerkembangan',
+          'isLocked', 'statusVerifikasi', 'lockedBy', 'lockedAt', 'tahunAjaran', 'semester',
+          'nilaiKategori', 'catatanWaliKelas',
+          'sharedWithEmails', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.santriId) &&
+        data.santriNama is string && data.santriNama.size() >= 2 && data.santriNama.size() <= 120 &&
+        data.jenjang in ['TPQ', 'Madin', 'Sekolah'] &&
+        data.kelasMarhalah is string && data.kelasMarhalah.size() >= 1 && data.kelasMarhalah.size() <= 60 &&
+        isValidId(data.pengajarId) &&
+        data.pengajarNama is string && data.pengajarNama.size() >= 2 && data.pengajarNama.size() <= 120 &&
+        data.periode is string && data.periode.size() >= 3 && data.periode.size() <= 40 &&
+        data.jenisPeriode in ['Pekanan', 'Bulanan', 'Semester'] &&
+        isValidDateStr(data.tanggalInput) &&
+        data.hafalanSuratTerakhir is string && data.hafalanSuratTerakhir.size() >= 1 && data.hafalanSuratTerakhir.size() <= 100 &&
+        isValidJuz(data.capaianJuz) &&
+        isValidScore(data.nilaiTahfidz) &&
+        data.kitabMateri is string && data.kitabMateri.size() >= 1 && data.kitabMateri.size() <= 120 &&
+        isValidScore(data.nilaiDiniyah) &&
+        isValidScore(data.nilaiAkhlak) &&
+        isValidAspekTambahan(data.aspekTambahan) &&
+        (!('nilaiSyafaat' in data) || isValidScore(data.nilaiSyafaat)) &&
+        data.predikat in ['Mumtaz', 'Jayyid Jiddan', 'Jayyid', 'Maqbul', 'Perlu Bimbingan'] &&
+        data.catatanPerkembangan is string && data.catatanPerkembangan.size() <= 600 &&
+        (!('isLocked' in data) || data.isLocked is bool) &&
+        (!('statusVerifikasi' in data) || data.statusVerifikasi in ['Draf', 'Diajukan', 'Dikunci']) &&
+        (!('lockedBy' in data) || data.lockedBy == '' || isValidId(data.lockedBy)) &&
+        (!('lockedAt' in data) || data.lockedAt is timestamp) &&
+        (!('tahunAjaran' in data) || (data.tahunAjaran is string && data.tahunAjaran.size() <= 20)) &&
+        (!('semester' in data) || data.semester in ['Ganjil', 'Genap']) &&
+        (!('nilaiKategori' in data) || isValidNilaiKategori(data.nilaiKategori)) &&
+        (!('catatanWaliKelas' in data) || (data.catatanWaliKelas is string && data.catatanWaliKelas.size() <= 500)) &&
+        isValidSharedEmails(data.sharedWithEmails) &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPenggajian(data) {
+      return data.keys().hasAll([
+          'pengajarId', 'pengajarNama', 'jabatan', 'bulanTahun',
+          'jumlahSesiHadir', 'gajiPokok', 'tunjanganTetap', 'honorPerSesi',
+          'totalHonorMengajar', 'potongan', 'totalGaji', 'statusPembayaran',
+          'catatan', 'sharedWithEmails', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'pengajarId', 'pengajarNama', 'jabatan', 'bulanTahun',
+          'jumlahSesiHadir', 'gajiPokok', 'tunjanganTetap', 'honorPerSesi',
+          'totalHonorMengajar', 'potongan', 'totalGaji', 'statusPembayaran',
+          'catatan', 'sharedWithEmails', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.pengajarId) &&
+        data.pengajarNama is string && data.pengajarNama.size() >= 2 && data.pengajarNama.size() <= 120 &&
+        data.jabatan is string && data.jabatan.size() >= 2 && data.jabatan.size() <= 80 &&
+        isValidMonthStr(data.bulanTahun) &&
+        (data.jumlahSesiHadir is int || data.jumlahSesiHadir is float) && data.jumlahSesiHadir >= 0 && data.jumlahSesiHadir <= 200 &&
+        isNonNegativeAmount(data.gajiPokok) &&
+        isNonNegativeAmount(data.tunjanganTetap) &&
+        isNonNegativeAmount(data.honorPerSesi) &&
+        isNonNegativeAmount(data.totalHonorMengajar) &&
+        isNonNegativeAmount(data.potongan) &&
+        isNonNegativeAmount(data.totalGaji) &&
+        data.statusPembayaran in ['Draf', 'Disetujui', 'Dibayar'] &&
+        data.catatan is string && data.catatan.size() <= 250 &&
+        isValidSharedEmails(data.sharedWithEmails) &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDirosah(data) {
+      return data.keys().hasAll([
+          'nama', 'jenjang', 'keterangan', 'sharedWithEmails', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'nama', 'jenjang', 'keterangan', 'sharedWithEmails', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.nama is string && data.nama.size() >= 2 && data.nama.size() <= 120 &&
+        data.jenjang in ['Semua', 'TPQ', 'Madin', 'Sekolah'] &&
+        data.keterangan is string && data.keterangan.size() <= 150 &&
+        isValidSharedEmails(data.sharedWithEmails) &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidKelasList(arr) {
+      return arr is list &&
+        arr.size() <= 30 &&
+        (
+          arr.size() == 0 ||
+          (arr[0] is string && arr[0].size() >= 1 && arr[0].size() <= 60)
+        );
+    }
+
+    function isValidKelasPerJenjang(m) {
+      return m is map &&
+        m.keys().hasOnly(['TPQ', 'Madin', 'Sekolah']) &&
+        (!('TPQ' in m) || isValidKelasList(m.TPQ)) &&
+        (!('Madin' in m) || isValidKelasList(m.Madin)) &&
+        (!('Sekolah' in m) || isValidKelasList(m.Sekolah));
+    }
+
+    function isValidPengaturanAkademik(data) {
+      return data.keys().hasAll(['kkmNilai', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['kkmNilai', 'kelasPerJenjang', 'tahunAjaranAktif', 'semesterAktif', 'tanggalRaport', 'bobotKategori', 'updatedBy', 'updatedAt']) &&
+        isValidScore(data.kkmNilai) &&
+        (!('kelasPerJenjang' in data) || isValidKelasPerJenjang(data.kelasPerJenjang)) &&
+        (!('tahunAjaranAktif' in data) || (data.tahunAjaranAktif is string && data.tahunAjaranAktif.size() <= 20)) &&
+        (!('semesterAktif' in data) || data.semesterAktif in ['Ganjil', 'Genap']) &&
+        (!('tanggalRaport' in data) || data.tanggalRaport == '' || isValidDateStr(data.tanggalRaport)) &&
+        (!('bobotKategori' in data) || isValidBobotKategori(data.bobotKategori)) &&
+        isValidId(data.updatedBy) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMarginVal(val, minV, maxV) {
+      return (val is int || val is float) && val >= minV && val <= maxV;
+    }
+
+    function isValidRaportMargin(m) {
+      return m is map &&
+        m.keys().hasAll(['topMm', 'rightMm', 'bottomMm', 'leftMm']) &&
+        m.keys().hasOnly(['topMm', 'rightMm', 'bottomMm', 'leftMm']) &&
+        isValidMarginVal(m.topMm, 6, 45) &&
+        isValidMarginVal(m.rightMm, 6, 35) &&
+        isValidMarginVal(m.bottomMm, 6, 45) &&
+        isValidMarginVal(m.leftMm, 6, 35);
+    }
+
+    function isValidRaportBlockOrder(arr) {
+      return arr is list &&
+        arr.size() >= 1 &&
+        arr.size() <= 5 &&
+        arr.hasOnly(['identitas', 'nilai', 'ringkasan', 'catatan', 'tandaTangan']);
+    }
+
+    function isValidLabelStr(m, key, maxLen) {
+      return !(key in m) || (m[key] is string && m[key].size() <= maxLen);
+    }
+
+    function isValidRaportLabels(m) {
+      return m is map &&
+        m.keys().hasOnly([
+          'judulRaport', 'judulNilai', 'kolomKitab', 'kolomSyafaat',
+          'kolomAkhir', 'kolomPredikat', 'judulCatatan',
+          'labelPredikatMumtaz', 'labelPredikatJayyidJiddan',
+          'labelPredikatJayyid', 'labelPredikatMaqbul',
+          'labelPredikatPerluBimbingan'
+        ]) &&
+        isValidLabelStr(m, 'judulRaport', 100) &&
+        isValidLabelStr(m, 'judulNilai', 80) &&
+        isValidLabelStr(m, 'kolomKitab', 50) &&
+        isValidLabelStr(m, 'kolomSyafaat', 30) &&
+        isValidLabelStr(m, 'kolomAkhir', 30) &&
+        isValidLabelStr(m, 'kolomPredikat', 30) &&
+        isValidLabelStr(m, 'judulCatatan', 80) &&
+        isValidLabelStr(m, 'labelPredikatMumtaz', 36) &&
+        isValidLabelStr(m, 'labelPredikatJayyidJiddan', 36) &&
+        isValidLabelStr(m, 'labelPredikatJayyid', 36) &&
+        isValidLabelStr(m, 'labelPredikatMaqbul', 36) &&
+        isValidLabelStr(m, 'labelPredikatPerluBimbingan', 36);
+    }
+
+    function isValidRaportTemplate(t) {
+      return t is map &&
+        t.keys().hasAll([
+          'preset', 'accentColor', 'kopMode',
+          'showBasmalah', 'showSyafaat', 'showAsrama', 'showWatermark',
+          'customBgEnabled', 'marginMm', 'blockOrder', 'signatureCount', 'labels'
+        ]) &&
+        t.keys().hasOnly([
+          'preset', 'accentColor', 'kopMode',
+          'showBasmalah', 'showSyafaat', 'showAsrama', 'showWatermark',
+          'customBgEnabled', 'bgOpacity', 'marginMm', 'blockOrder', 'signatureCount', 'labels'
+        ]) &&
+        t.preset in ['klasik', 'minimalis', 'ringkas'] &&
+        t.accentColor in ['teal', 'emerald', 'navy', 'slate'] &&
+        t.kopMode in ['logo-teks', 'banner'] &&
+        t.showBasmalah is bool &&
+        t.showSyafaat is bool &&
+        t.showAsrama is bool &&
+        t.showWatermark is bool &&
+        t.customBgEnabled is bool &&
+        (!('bgOpacity' in t) || isValidMarginVal(t.bgOpacity, 10, 100)) &&
+        isValidRaportMargin(t.marginMm) &&
+        isValidRaportBlockOrder(t.blockOrder) &&
+        t.signatureCount in [1, 2, 3] &&
+        isValidRaportLabels(t.labels);
+    }
+
+    function isValidPengaturanIdentitas(data) {
+      return data.keys().hasAll(['namaPondok', 'logoDataUrl', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'namaPondok', 'logoDataUrl', 'alamatPondok', 'namaPengasuh',
+          'logoPondokUrl', 'bannerKopUrl', 'ttdPengasuhUrl', 'stempelPondokUrl',
+          'previewCoverUrl', 'watermarkUrl', 'bgHalaman1Url', 'bgHalaman2Url',
+          'raportTemplate', 'updatedBy', 'updatedAt'
+        ]) &&
+        data.namaPondok is string && data.namaPondok.size() >= 2 && data.namaPondok.size() <= 80 &&
+        isValidAssetUrl(data.logoDataUrl, 150000) &&
+        (!('alamatPondok' in data) || (data.alamatPondok is string && data.alamatPondok.size() <= 240)) &&
+        (!('namaPengasuh' in data) || (data.namaPengasuh is string && data.namaPengasuh.size() <= 120)) &&
+        (!('logoPondokUrl' in data) || isValidAssetUrl(data.logoPondokUrl, 120000)) &&
+        (!('bannerKopUrl' in data) || isValidAssetUrl(data.bannerKopUrl, 150000)) &&
+        (!('ttdPengasuhUrl' in data) || isValidAssetUrl(data.ttdPengasuhUrl, 80000)) &&
+        (!('stempelPondokUrl' in data) || isValidAssetUrl(data.stempelPondokUrl, 80000)) &&
+        (!('previewCoverUrl' in data) || isValidAssetUrl(data.previewCoverUrl, 120000)) &&
+        (!('watermarkUrl' in data) || isValidAssetUrl(data.watermarkUrl, 80000)) &&
+        (!('bgHalaman1Url' in data) || isValidAssetUrl(data.bgHalaman1Url, 140000)) &&
+        (!('bgHalaman2Url' in data) || isValidAssetUrl(data.bgHalaman2Url, 140000)) &&
+        (!('raportTemplate' in data) || isValidRaportTemplate(data.raportTemplate)) &&
+        isValidId(data.updatedBy) &&
+        data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection Rules
+    // =========================================================================
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isSignedIn() && (request.auth.uid == adminId || isAdmin());
+      allow list: if isSignedIn() && (isAdmin() || existing().uid == request.auth.uid || existing().createdBy == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(adminId) && isValidStaffAdmin(incoming()) &&
+        incoming().uid == adminId &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          (incoming().role == 'muassis' && isSuperAdmin()) ||
+          (incoming().role == 'bendahara' && isMuassis()) ||
+          (incoming().role in ['admin', 'akademik'] && isAdmin())
+        );
+      allow update: if isSignedIn() && isValidId(adminId) && isValidStaffAdmin(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          ((incoming().role == 'muassis' || existing().role == 'muassis') && isSuperAdmin()) ||
+          ((incoming().role == 'bendahara' || existing().role == 'bendahara') && incoming().role != 'muassis' && existing().role != 'muassis' && isMuassis()) ||
+          (incoming().role in ['admin', 'akademik'] && existing().role in ['admin', 'akademik'] && isAdmin())
+        ) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'jenjangAkses', 'dirosahAkses', 'pengajarId', 'kelasWali', 'updatedAt']);
+      allow delete: if isValidId(adminId) && adminId != request.auth.uid && (
+        (existing().role == 'muassis' && isSuperAdmin()) ||
+        (existing().role == 'bendahara' && isMuassis()) ||
+        (existing().role in ['admin', 'akademik'] && isAdmin())
+      );
+    }
+
+    match /santri/{santriId} {
+      allow get: if isValidId(santriId) && (isAdmin() || isBendahara() || isListedStaff() || isWaliKelasOf(existing().jenjang, existing().kelasMarhalah));
+      allow list: if isAdmin() || isBendahara() || isListedStaff() || isWaliKelasOf(existing().jenjang, existing().kelasMarhalah);
+      allow create: if isSignedIn() && isValidId(santriId) && isValidSantri(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAuthorizedStaff() &&
+        staffCanAccessJenjang(incoming().jenjang);
+      allow update: if isSignedIn() && isValidId(santriId) && isValidSantri(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAuthorizedStaff() &&
+        staffCanAccessJenjang(incoming().jenjang) && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'namaLengkap', 'jenjang', 'kelasMarhalah', 'asrama', 'namaWali', 'kontakWali',
+            'status', 'daftarMerah', 'alasanDikeluarkan', 'tanggalDikeluarkan',
+            'targetHafalanJuz', 'capaianHafalanJuz', 'sharedWithEmails', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(santriId) && isAdmin();
+    }
+
+    match /direktoriPengajar/{pengajarId} {
+      allow get: if isValidId(pengajarId) && (isAuthorizedStaff() || isListedStaff());
+      allow list: if isAdmin() || isBendahara() || isListedStaff();
+      allow create: if isSignedIn() && isValidId(pengajarId) && isValidDirektoriPengajar(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || isBendahara());
+      allow update: if isSignedIn() && isValidId(pengajarId) && isValidDirektoriPengajar(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || isBendahara()) && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'nama', 'jenjang', 'jabatan', 'bidangAjar', 'status', 'sharedWithEmails', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(pengajarId) && (isAdmin() || isBendahara());
+    }
+
+    match /pengajar/{pengajarId} {
+      allow get: if isValidId(pengajarId) && isBendahara();
+      allow list: if isMuassis() || (isBendahara() && isListedStaff());
+      allow create: if isSignedIn() && isValidId(pengajarId) && isValidPengajar(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isBendahara();
+      allow update: if isSignedIn() && isValidId(pengajarId) && isValidPengajar(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isBendahara() && (
+          isMuassis() ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'nama', 'jenjang', 'jabatan', 'bidangAjar', 'gajiPokok', 'tunjanganTetap',
+            'honorPerSesi', 'status', 'sharedWithEmails', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(pengajarId) && isMuassis();
+    }
+
+    match /absensiSantri/{absensiId} {
+      allow get: if isValidId(absensiId) && (isAdmin() || isBendahara() || isListedStaff() || isWaliKelasOf(existing().jenjang, existing().kelasMarhalah));
+      allow list: if isAdmin() || isBendahara() || isListedStaff() || isWaliKelasOf(existing().jenjang, existing().kelasMarhalah);
+      allow create: if isSignedIn() && isValidId(absensiId) && isValidAbsensiSantri(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAuthorizedStaff() &&
+        staffCanAccessJenjang(incoming().jenjang) &&
+        existsAfter(/databases/$(database)/documents/santri/$(incoming().santriId));
+      allow update: if isSignedIn() && isValidId(absensiId) && isValidAbsensiSantri(incoming()) &&
+        incoming().santriId == existing().santriId &&
+        incoming().tanggal == existing().tanggal &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAuthorizedStaff() &&
+        staffCanAccessJenjang(incoming().jenjang) && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'sesi', 'catatan', 'santriNama', 'jenjang', 'kelasMarhalah', 'sharedWithEmails', 'updatedAt'])
+        );
+      allow delete: if isValidId(absensiId) && isAdmin();
+    }
+
+    match /laporanAkademik/{laporanId} {
+      allow get: if isValidId(laporanId) && (
+        isAdmin() ||
+        isBendahara() ||
+        (isAuthorizedStaff() && existing().createdBy == request.auth.uid) ||
+        isWaliKelasOf(existing().jenjang, existing().kelasMarhalah)
+      );
+      allow list: if isAdmin() ||
+        isBendahara() ||
+        (isAuthorizedStaff() && existing().createdBy == request.auth.uid) ||
+        isWaliKelasOf(existing().jenjang, existing().kelasMarhalah);
+      allow create: if isSignedIn() && isValidId(laporanId) && isValidLaporanAkademik(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (!('isLocked' in incoming()) || incoming().isLocked == false) &&
+        (!('statusVerifikasi' in incoming()) || incoming().statusVerifikasi in ['Draf', 'Diajukan']) &&
+        isAuthorizedStaff() &&
+        staffCanAccessJenjang(incoming().jenjang) &&
+        existsAfter(/databases/$(database)/documents/santri/$(incoming().santriId)) &&
+        (
+          existsAfter(/databases/$(database)/documents/direktoriPengajar/$(incoming().pengajarId)) ||
+          existsAfter(/databases/$(database)/documents/pengajar/$(incoming().pengajarId))
+        );
+      allow update: if isSignedIn() && isValidId(laporanId) && isValidLaporanAkademik(incoming()) &&
+        incoming().santriId == existing().santriId &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAuthorizedStaff() &&
+        staffCanAccessJenjang(incoming().jenjang) && (
+          // Admin / Muassis may edit or unlock/lock any report
+          isAdmin() ||
+          // Wali kelas may verify/lock or add catatanWaliKelas on reports in their class
+          (
+            isWaliKelasOf(existing().jenjang, existing().kelasMarhalah) &&
+            (
+              // Already locked: Wali kelas cannot edit/unlock locked scores
+              (isReportUnlocked(existing()) &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'isLocked', 'statusVerifikasi', 'lockedBy', 'lockedAt', 'catatanWaliKelas', 'updatedAt'
+                ]) &&
+                (!('statusVerifikasi' in incoming()) || incoming().statusVerifikasi != 'Dikunci' || incoming().isLocked == true) &&
+                (!('lockedBy' in incoming().diff(existing()).affectedKeys()) || incoming().lockedBy == request.auth.uid) &&
+                (!('lockedAt' in incoming().diff(existing()).affectedKeys()) || incoming().lockedAt == request.time)
+              )
+            )
+          ) ||
+          // Author Asatidz may edit unlocked reports only, and cannot self-lock to Dikunci unless also Wali Kelas
+          (
+            isReportUnlocked(existing()) &&
+            existing().createdBy == request.auth.uid &&
+            (!('isLocked' in incoming()) || incoming().isLocked == false || canVerifyLaporan(existing().jenjang, existing().kelasMarhalah)) &&
+            (!('statusVerifikasi' in incoming()) || incoming().statusVerifikasi != 'Dikunci' || canVerifyLaporan(existing().jenjang, existing().kelasMarhalah)) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'jenjang', 'pengajarId', 'pengajarNama', 'periode', 'jenisPeriode', 'tanggalInput',
+              'hafalanSuratTerakhir', 'capaianJuz', 'nilaiTahfidz', 'kitabMateri',
+              'nilaiDiniyah', 'nilaiAkhlak', 'aspekTambahan', 'nilaiSyafaat', 'predikat', 'catatanPerkembangan',
+              'isLocked', 'statusVerifikasi', 'lockedBy', 'lockedAt', 'tahunAjaran', 'semester',
+              'nilaiKategori', 'catatanWaliKelas',
+              'sharedWithEmails', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(laporanId) && (
+        isMuassis() ||
+        (isAdmin() && isReportUnlocked(existing()))
+      );
+    }
+
+    match /penggajianPengajar/{slipId} {
+      allow get: if isValidId(slipId) && isBendahara();
+      allow list: if isMuassis() || (isBendahara() && isListedStaff());
+      allow create: if isSignedIn() && isValidId(slipId) && isValidPenggajian(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isBendahara() &&
+        existsAfter(/databases/$(database)/documents/pengajar/$(incoming().pengajarId));
+      allow update: if isSignedIn() && isValidId(slipId) && isValidPenggajian(incoming()) &&
+        incoming().pengajarId == existing().pengajarId &&
+        incoming().bulanTahun == existing().bulanTahun &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isBendahara() && (
+          isMuassis() ||
+          (
+            existing().statusPembayaran != 'Dibayar' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'jumlahSesiHadir', 'gajiPokok', 'tunjanganTetap', 'honorPerSesi',
+              'totalHonorMengajar', 'potongan', 'totalGaji', 'statusPembayaran',
+              'catatan', 'sharedWithEmails', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(slipId) && isMuassis();
+    }
+
+    match /dirosah/{dirosahId} {
+      allow get: if isValidId(dirosahId) && (isAdmin() || isBendahara() || isListedStaff());
+      allow list: if isAdmin() || isBendahara() || isListedStaff();
+      allow create: if isSignedIn() && isValidId(dirosahId) && isValidDirosah(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAuthorizedStaff() &&
+        (
+          (incoming().jenjang == 'Semua' && isAdmin()) ||
+          (incoming().jenjang != 'Semua' && staffCanAccessJenjang(incoming().jenjang))
+        );
+      allow update: if isSignedIn() && isValidId(dirosahId) && isValidDirosah(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAuthorizedStaff() &&
+        (
+          (incoming().jenjang == 'Semua' && isAdmin()) ||
+          (incoming().jenjang != 'Semua' && staffCanAccessJenjang(incoming().jenjang))
+        ) && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'nama', 'jenjang', 'keterangan', 'sharedWithEmails', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(dirosahId) && (
+        isAdmin() ||
+        (isAuthorizedStaff() && existing().createdBy == request.auth.uid)
+      );
+    }
+
+    match /pengaturan/{settingId} {
+      allow get: if isValidId(settingId) && isAuthorizedStaff();
+      allow list: if false;
+      allow create: if isSignedIn() && isValidId(settingId) && isAdmin() &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time && (
+          (settingId == 'akademik' && isValidPengaturanAkademik(incoming())) ||
+          (settingId == 'identitas' && isValidPengaturanIdentitas(incoming()))
+        );
+      allow update: if isSignedIn() && isValidId(settingId) && isAdmin() &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time && (
+          (settingId == 'akademik' && isValidPengaturanAkademik(incoming())) ||
+          (settingId == 'identitas' && isValidPengaturanIdentitas(incoming()))
+        );
+      allow delete: if false;
+    }
+  }
+}

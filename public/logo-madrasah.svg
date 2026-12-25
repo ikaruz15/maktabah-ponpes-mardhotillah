@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="emeraldBg" x1="16" y1="8" x2="112" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#065F46" />
+      <stop offset="55%" stop-color="#064E3B" />
+      <stop offset="100%" stop-color="#022C22" />
+    </linearGradient>
+    <linearGradient id="goldAccent" x1="28" y1="18" x2="100" y2="110" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F3DF9E" />
+      <stop offset="50%" stop-color="#DFBC68" />
+      <stop offset="100%" stop-color="#B98E34" />
+    </linearGradient>
+    <linearGradient id="pageRight" x1="64" y1="46" x2="96" y2="86" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FEF3C7" />
+      <stop offset="100%" stop-color="#E7F5EF" />
+    </linearGradient>
+  </defs>
+
+  <!-- Medallion Shield -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#emeraldBg)" />
+  <rect x="6" y="6" width="116" height="116" rx="26" stroke="url(#goldAccent)" stroke-width="2" stroke-opacity="0.72" />
+
+  <!-- Subtle 8-Pointed Geometric Frame (Rub' el-Hizb) -->
+  <g transform="translate(64 64)">
+    <rect x="-34" y="-34" width="68" height="68" rx="4" stroke="url(#goldAccent)" stroke-width="2.2" stroke-opacity="0.58" />
+    <rect x="-34" y="-34" width="68" height="68" rx="4" transform="rotate(45)" stroke="url(#goldAccent)" stroke-width="2.2" stroke-opacity="0.58" />
+    <circle cx="0" cy="0" r="44" stroke="#A7F3D0" stroke-width="0.9" stroke-opacity="0.22" />
+  </g>
+
+  <!-- Top Finial Star & Arch Crown -->
+  <path d="M64 21L68.4 27.6L64 34.2L59.6 27.6L64 21Z" fill="url(#goldAccent)" />
+  <circle cx="64" cy="27.6" r="1.7" fill="#022C22" />
+
+  <!-- Open Kitab (Book) -->
+  <path
+    d="M34 49C34 46.2386 36.2386 44 39 44H56.5C60.6421 44 64 47.3579 64 51.5V86.5C60.8 83.7 56.5 82 51.5 82H39C36.2386 82 34 79.7614 34 77V49Z"
+    fill="#F8FAFC"
+    fill-opacity="0.97"
+  />
+  <path
+    d="M94 49C94 46.2386 91.7614 44 89 44H71.5C67.3579 44 64 47.3579 64 51.5V86.5C67.2 83.7 71.5 82 76.5 82H89C91.7614 82 94 79.7614 94 77V49Z"
+    fill="url(#pageRight)"
+  />
+
+  <!-- Kitab Spine & Gold Binding Accent -->
+  <path d="M64 51.5V86.5" stroke="#064E3B" stroke-width="2" stroke-linecap="round" stroke-opacity="0.45" />
+  <path d="M31 79.5C31 83.09 33.91 86 37.5 86H52.5C57.2 86 61.3 88.2 64 91.6C66.7 88.2 70.8 86 75.5 86H90.5C94.09 86 97 83.09 97 79.5" stroke="url(#goldAccent)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+
+  <!-- Subtle Page Lines -->
+  <g stroke="#065F46" stroke-width="1.8" stroke-linecap="round" stroke-opacity="0.28">
+    <path d="M41.5 54H56" />
+    <path d="M41.5 61.5H56" />
+    <path d="M41.5 69H53" />
+    <path d="M72 54H86.5" />
+    <path d="M72 61.5H86.5" />
+    <path d="M75 69H86.5" />
+  </g>
+
+  <!-- Bottom Ornamental Node -->
+  <path d="M64 96L67.5 99.5L64 103L60.5 99.5L64 96Z" fill="url(#goldAccent)" />
+</svg>

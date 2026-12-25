@@ -1,0 +1,851 @@
+{
+  "entities": {
+    "StaffAdmin": {
+      "title": "StaffAdmin",
+      "description": "Authorized pesantren staff or administrator account with educational level scope.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "username": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 50,
+          "pattern": "^[a-z0-9._-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 150
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "role": {
+          "type": "string",
+          "enum": ["muassis", "admin", "akademik", "bendahara"]
+        },
+        "jenjangAkses": {
+          "type": "string",
+          "enum": ["Semua", "TPQ", "Madin", "Sekolah"]
+        },
+        "dirosahAkses": {
+          "type": "array",
+          "description": "Optional list of specific dirosah/subjects assigned to an asatidz (max 20)."
+        },
+        "pengajarId": {
+          "type": "string",
+          "description": "Optional link to /direktoriPengajar/{pengajarId}."
+        },
+        "kelasWali": {
+          "type": "array",
+          "description": "Optional list of classes managed as Wali Kelas (max 10)."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "username", "email", "displayName", "role", "jenjangAkses", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Santri": {
+      "title": "Santri",
+      "description": "Student record in the pondok pesantren database categorized by education level.",
+      "type": "object",
+      "properties": {
+        "nis": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "namaLengkap": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "jenisKelamin": {
+          "type": "string",
+          "enum": ["Putra", "Putri"]
+        },
+        "jenjang": {
+          "type": "string",
+          "enum": ["TPQ", "Madin", "Sekolah"]
+        },
+        "kelasMarhalah": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "asrama": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "namaWali": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "kontakWali": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 30
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Menetap", "Kalong", "Alumni", "Dikeluarkan", "Aktif", "Izin Pulang"]
+        },
+        "daftarMerah": {
+          "type": "boolean",
+          "description": "True automatically when santri is Dikeluarkan (blacklisted from re-admission)."
+        },
+        "alasanDikeluarkan": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "tanggalDikeluarkan": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "targetHafalanJuz": {
+          "type": "number"
+        },
+        "capaianHafalanJuz": {
+          "type": "number"
+        },
+        "sharedWithEmails": {
+          "type": "array",
+          "description": "Bounded list of authorized staff emails (max 25)."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "nis",
+        "namaLengkap",
+        "jenisKelamin",
+        "jenjang",
+        "kelasMarhalah",
+        "asrama",
+        "namaWali",
+        "kontakWali",
+        "status",
+        "targetHafalanJuz",
+        "capaianHafalanJuz",
+        "sharedWithEmails",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DirektoriPengajar": {
+      "title": "DirektoriPengajar",
+      "description": "Non-financial teacher (Ustadz/Ustadzah/Guru) directory for academic grading & assessment.",
+      "type": "object",
+      "properties": {
+        "nip": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nama": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "jenjang": {
+          "type": "string",
+          "enum": ["Semua", "TPQ", "Madin", "Sekolah"]
+        },
+        "jabatan": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "bidangAjar": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Aktif", "Cuti"]
+        },
+        "sharedWithEmails": {
+          "type": "array",
+          "description": "Bounded list of authorized staff emails (max 25)."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "nip",
+        "nama",
+        "jenjang",
+        "jabatan",
+        "bidangAjar",
+        "status",
+        "sharedWithEmails",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Pengajar": {
+      "title": "Pengajar",
+      "description": "Teacher payroll base configuration restricted strictly to Bendahara & Muassis.",
+      "type": "object",
+      "properties": {
+        "nip": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nama": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "jenjang": {
+          "type": "string",
+          "enum": ["Semua", "TPQ", "Madin", "Sekolah"]
+        },
+        "jabatan": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "bidangAjar": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "gajiPokok": {
+          "type": "number"
+        },
+        "tunjanganTetap": {
+          "type": "number"
+        },
+        "honorPerSesi": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Aktif", "Cuti"]
+        },
+        "sharedWithEmails": {
+          "type": "array",
+          "description": "Bounded list of authorized staff emails (max 25)."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "nip",
+        "nama",
+        "jenjang",
+        "jabatan",
+        "bidangAjar",
+        "gajiPokok",
+        "tunjanganTetap",
+        "honorPerSesi",
+        "status",
+        "sharedWithEmails",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AbsensiSantri": {
+      "title": "AbsensiSantri",
+      "description": "Daily attendance record for a santri.",
+      "type": "object",
+      "properties": {
+        "santriId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "santriNama": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "jenjang": {
+          "type": "string",
+          "enum": ["TPQ", "Madin", "Sekolah"]
+        },
+        "kelasMarhalah": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "tanggal": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "sesi": {
+          "type": "string",
+          "enum": ["Harian", "Subuh", "Diniyah", "Tahfidz"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Hadir", "Sakit", "Izin", "Alfa"]
+        },
+        "catatan": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "sharedWithEmails": {
+          "type": "array",
+          "description": "Bounded list of authorized staff emails (max 25)."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "santriId",
+        "santriNama",
+        "jenjang",
+        "kelasMarhalah",
+        "tanggal",
+        "sesi",
+        "status",
+        "catatan",
+        "sharedWithEmails",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LaporanAkademik": {
+      "title": "LaporanAkademik",
+      "description": "Periodic learning progress report tailored to TPQ, Madin, or Sekolah.",
+      "type": "object",
+      "properties": {
+        "santriId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "santriNama": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "jenjang": {
+          "type": "string",
+          "enum": ["TPQ", "Madin", "Sekolah"]
+        },
+        "kelasMarhalah": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "pengajarId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "pengajarNama": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "periode": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40
+        },
+        "jenisPeriode": {
+          "type": "string",
+          "enum": ["Pekanan", "Bulanan", "Semester"]
+        },
+        "tanggalInput": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "hafalanSuratTerakhir": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "capaianJuz": {
+          "type": "number"
+        },
+        "nilaiTahfidz": {
+          "type": "number"
+        },
+        "kitabMateri": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "nilaiDiniyah": {
+          "type": "number"
+        },
+        "nilaiAkhlak": {
+          "type": "number"
+        },
+        "aspekTambahan": {
+          "type": "array",
+          "description": "Custom subject/dirosah/jilid scores tailored per education level (max 8 items)."
+        },
+        "nilaiSyafaat": {
+          "type": "number",
+          "description": "Optional bonus points (nilai syafaat) granted by asatidz (0-100)."
+        },
+        "predikat": {
+          "type": "string",
+          "enum": ["Mumtaz", "Jayyid Jiddan", "Jayyid", "Maqbul", "Perlu Bimbingan"]
+        },
+        "catatanPerkembangan": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "isLocked": {
+          "type": "boolean",
+          "description": "When true, non-admin staff cannot edit or delete this report."
+        },
+        "statusVerifikasi": {
+          "type": "string",
+          "enum": ["Draf", "Diajukan", "Dikunci"]
+        },
+        "lockedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "lockedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "tahunAjaran": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "semester": {
+          "type": "string",
+          "enum": ["Ganjil", "Genap"]
+        },
+        "nilaiKategori": {
+          "type": "object",
+          "description": "Optional breakdown scores: harian, pts, pas, praktikHafalan."
+        },
+        "catatanWaliKelas": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "sharedWithEmails": {
+          "type": "array",
+          "description": "Bounded list of authorized staff emails (max 25)."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "santriId",
+        "santriNama",
+        "jenjang",
+        "kelasMarhalah",
+        "pengajarId",
+        "pengajarNama",
+        "periode",
+        "jenisPeriode",
+        "tanggalInput",
+        "hafalanSuratTerakhir",
+        "capaianJuz",
+        "nilaiTahfidz",
+        "kitabMateri",
+        "nilaiDiniyah",
+        "nilaiAkhlak",
+        "aspekTambahan",
+        "predikat",
+        "catatanPerkembangan",
+        "sharedWithEmails",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PenggajianPengajar": {
+      "title": "PenggajianPengajar",
+      "description": "Monthly integrated teacher payroll slip.",
+      "type": "object",
+      "properties": {
+        "pengajarId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "pengajarNama": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "jabatan": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "bulanTahun": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^\\d{4}-\\d{2}$"
+        },
+        "jumlahSesiHadir": {
+          "type": "number"
+        },
+        "gajiPokok": {
+          "type": "number"
+        },
+        "tunjanganTetap": {
+          "type": "number"
+        },
+        "honorPerSesi": {
+          "type": "number"
+        },
+        "totalHonorMengajar": {
+          "type": "number"
+        },
+        "potongan": {
+          "type": "number"
+        },
+        "totalGaji": {
+          "type": "number"
+        },
+        "statusPembayaran": {
+          "type": "string",
+          "enum": ["Draf", "Disetujui", "Dibayar"]
+        },
+        "catatan": {
+          "type": "string",
+          "maxLength": 250
+        },
+        "sharedWithEmails": {
+          "type": "array",
+          "description": "Bounded list of authorized staff emails (max 25)."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "pengajarId",
+        "pengajarNama",
+        "jabatan",
+        "bulanTahun",
+        "jumlahSesiHadir",
+        "gajiPokok",
+        "tunjanganTetap",
+        "honorPerSesi",
+        "totalHonorMengajar",
+        "potongan",
+        "totalGaji",
+        "statusPembayaran",
+        "catatan",
+        "sharedWithEmails",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Dirosah": {
+      "title": "Dirosah",
+      "description": "Subject / lesson / kitab / dirosah catalog per education level.",
+      "type": "object",
+      "properties": {
+        "nama": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "jenjang": {
+          "type": "string",
+          "enum": ["Semua", "TPQ", "Madin", "Sekolah"]
+        },
+        "keterangan": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "sharedWithEmails": {
+          "type": "array",
+          "description": "Bounded list of authorized staff emails (max 25)."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "nama",
+        "jenjang",
+        "keterangan",
+        "sharedWithEmails",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PengaturanAkademik": {
+      "title": "PengaturanAkademik",
+      "description": "Academic configuration such as admin-adjustable KKM passing threshold.",
+      "type": "object",
+      "properties": {
+        "kkmNilai": {
+          "type": "number",
+          "description": "Minimum passing score threshold (default 60)."
+        },
+        "kelasPerJenjang": {
+          "type": "object",
+          "description": "Custom class/marhalah/jilid lists keyed by TPQ, Madin, and Sekolah."
+        },
+        "tahunAjaranAktif": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "semesterAktif": {
+          "type": "string",
+          "enum": ["Ganjil", "Genap"]
+        },
+        "tanggalRaport": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "bobotKategori": {
+          "type": "object",
+          "description": "Weighting for harian, pts, pas, and optional praktikHafalan."
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["kkmNilai", "updatedBy", "updatedAt"]
+    },
+    "PengaturanIdentitas": {
+      "title": "PengaturanIdentitas",
+      "description": "Pondok identity, raport kop metadata, and customizable visual asset slots.",
+      "type": "object",
+      "properties": {
+        "namaPondok": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "logoDataUrl": {
+          "type": "string",
+          "maxLength": 150000
+        },
+        "alamatPondok": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "namaPengasuh": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "logoPondokUrl": {
+          "type": "string",
+          "maxLength": 120000
+        },
+        "bannerKopUrl": {
+          "type": "string",
+          "maxLength": 150000
+        },
+        "ttdPengasuhUrl": {
+          "type": "string",
+          "maxLength": 80000
+        },
+        "stempelPondokUrl": {
+          "type": "string",
+          "maxLength": 80000
+        },
+        "previewCoverUrl": {
+          "type": "string",
+          "maxLength": 120000
+        },
+        "watermarkUrl": {
+          "type": "string",
+          "maxLength": 80000
+        },
+        "bgHalaman1Url": {
+          "type": "string",
+          "maxLength": 140000
+        },
+        "bgHalaman2Url": {
+          "type": "string",
+          "maxLength": 140000
+        },
+        "raportTemplate": {
+          "type": "object",
+          "description": "Controlled multi-template raport layout, accent, toggles, safe margins, block order, signature count, and custom labels."
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["namaPondok", "logoDataUrl", "updatedBy", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/StaffAdmin" },
+      "description": "Authorized pondok pesantren staff & admin accounts."
+    },
+    "/santri/{santriId}": {
+      "schema": { "$ref": "#/entities/Santri" },
+      "description": "Master student (santri) database."
+    },
+    "/direktoriPengajar/{pengajarId}": {
+      "schema": { "$ref": "#/entities/DirektoriPengajar" },
+      "description": "Non-financial teacher roster used in academic grading."
+    },
+    "/pengajar/{pengajarId}": {
+      "schema": { "$ref": "#/entities/Pengajar" },
+      "description": "Teacher salary rates restricted strictly to Bendahara and Muassis."
+    },
+    "/absensiSantri/{absensiId}": {
+      "schema": { "$ref": "#/entities/AbsensiSantri" },
+      "description": "Daily student attendance records keyed by date and santri."
+    },
+    "/laporanAkademik/{laporanId}": {
+      "schema": { "$ref": "#/entities/LaporanAkademik" },
+      "description": "Periodic academic & learning progress reports tailored by education level."
+    },
+    "/penggajianPengajar/{slipId}": {
+      "schema": { "$ref": "#/entities/PenggajianPengajar" },
+      "description": "Monthly teacher payroll records restricted strictly to Bendahara and Muassis."
+    },
+    "/dirosah/{dirosahId}": {
+      "schema": { "$ref": "#/entities/Dirosah" },
+      "description": "Catalog of subjects / lessons / dirosah selectable in academic reports."
+    },
+    "/pengaturan/{settingId}": {
+      "schema": { "$ref": "#/entities/PengaturanAkademik" },
+      "description": "Pesantren-wide academic settings including adjustable KKM threshold."
+    }
+  }
+}

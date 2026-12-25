@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="emeraldBg" x1="16" y1="8" x2="112" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#065F46" />
+      <stop offset="55%" stop-color="#064E3B" />
+      <stop offset="100%" stop-color="#022C22" />
+    </linearGradient>
+    <linearGradient id="goldAccent" x1="28" y1="18" x2="100" y2="110" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F3DF9E" />
+      <stop offset="50%" stop-color="#DFBC68" />
+      <stop offset="100%" stop-color="#B98E34" />
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#emeraldBg)" />
+  <rect x="6" y="6" width="116" height="116" rx="26" stroke="url(#goldAccent)" stroke-width="2.5" stroke-opacity="0.78" />
+  <g transform="translate(64 64)">
+    <rect x="-34" y="-34" width="68" height="68" rx="4" stroke="url(#goldAccent)" stroke-width="2.6" stroke-opacity="0.6" />
+    <rect x="-34" y="-34" width="68" height="68" rx="4" transform="rotate(45)" stroke="url(#goldAccent)" stroke-width="2.6" stroke-opacity="0.6" />
+  </g>
+  <path d="M64 21L68.8 28L64 35L59.2 28L64 21Z" fill="url(#goldAccent)" />
+  <path d="M34 49C34 46.2386 36.2386 44 39 44H56.5C60.6421 44 64 47.3579 64 51.5V86.5C60.8 83.7 56.5 82 51.5 82H39C36.2386 82 34 79.7614 34 77V49Z" fill="#F8FAFC" />
+  <path d="M94 49C94 46.2386 91.7614 44 89 44H71.5C67.3579 44 64 47.3579 64 51.5V86.5C67.2 83.7 71.5 82 76.5 82H89C91.7614 82 94 79.7614 94 77V49Z" fill="#FEF3C7" />
+  <path d="M31 79.5C31 83.09 33.91 86 37.5 86H52.5C57.2 86 61.3 88.2 64 91.6C66.7 88.2 70.8 86 75.5 86H90.5C94.09 86 97 83.09 97 79.5" stroke="url(#goldAccent)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+</svg>
